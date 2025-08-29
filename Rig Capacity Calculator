@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Rig Capacity Calculator – Hookload, MOP & IHP</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827; --muted:#94a3b8; --accent:#22d3ee; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b1022,#0b1022 60%,#0e142b);color:#e5e7eb;font:16px/1.35 system-ui,Segoe UI,Roboto,Helvetica,Arial}
+  header{padding:28px 20px;text-align:center}
+  header h1{margin:0 0 6px;font-size:28px;letter-spacing:.3px}
+  header p{margin:0;color:var(--muted)}
+  .wrap{max-width:1100px;margin:0 auto;padding:22px}
+  .card{background:rgba(17,24,39,.85);border:1px solid rgba(255,255,255,.07);box-shadow:0 10px 25px rgba(0,0,0,.35);border-radius:16px;margin:16px 0;padding:18px}
+  h2{margin:6px 0 12px;font-size:20px}
+  h3{margin:18px 0 8px;font-size:16px;color:#c7d2fe}
+  .grid{display:grid;gap:14px}
+  .cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  label{display:block;font-size:13px;color:#cbd5e1;margin-bottom:6px}
+  input,select,button{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0b1220;color:#e5e7eb}
+  input[type="number"]{text-align:right}
+  button{cursor:pointer;font-weight:600}
+  .ghost{background:#0b1220;border-color:rgba(255,255,255,.18)}
+  .primary{background:linear-gradient(90deg,#06b6d4,#22d3ee);color:#062025;border:none}
+  .muted{color:var(--muted)}
+  .tbl{width:100%;border-collapse:separate;border-spacing:0 10px}
+  .tbl th{font-size:12px;letter-spacing:.3px;color:#93c5fd;text-align:left;padding:0 8px}
+  .tbl td{padding:8px}
+  .row{background:#0b1220;border:1px solid rgba(255,255,255,.08);border-radius:12px}
+  .row td:first-child{border-top-left-radius:12px;border-bottom-left-radius:12px}
+  .row td:last-child{border-top-right-radius:12px;border-bottom-right-radius:12px}
+  .nums{font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .ok{background:rgba(34,197,94,.15);color:#86efac}
+  .warn{background:rgba(245,158,11,.15);color:#fde68a}
+  .bad{background:rgba(239,68,68,.15);color:#fecaca}
+  .result{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+  .stat{flex:1 1 260px;background:#0b1220;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px}
+  .stat h4{margin:0 0 6px;font-size:13px;color:#93c5fd}
+  .stat .big{font-size:22px;font-weight:800}
+  .footer{color:var(--muted);text-align:center;margin:18px 0 30px}
+  .small{font-size:12px;color:var(--muted)}
+  .right{text-align:right}
+  .link{color:#67e8f9;text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rig Capacity Calculator</h1>
+  <p>Hitung Hookload (dengan MOP), bandingkan beban bor vs casing, dan estimasi <strong>IHP</strong> draw-works.</p>
+</header>
+
+<div class="wrap">
+
+  <!-- DRILLSTRING -->
+  <section class="card" id="secDrill">
+    <h2>1) Beban Saat <em>Drilling</em> (Drillstring)</h2>
+
+    <table class="tbl" id="tblDrill">
+      <thead>
+        <tr>
+          <th style="width:22%">Item</th>
+          <th style="width:16%">ppf</th>
+          <th style="width:22%">Panjang</th>
+          <th style="width:12%">Unit</th>
+          <th style="width:18%">Berat (lbs)</th>
+          <th style="width:10%"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="grid cols-2">
+      <div>
+        <label>Berat Block Assembly (lbs)</label>
+        <input type="number" id="dr_block" value="25000" step="1" />
+      </div>
+      <div>
+        <label>Margin Overpull (MOP) – lbs</label>
+        <input type="number" id="dr_mop" value="75000" step="100" />
+      </div>
+      <div>
+        <label>Buoyancy Factor (BF)</label>
+        <input type="number" id="dr_bf" value="1.00" step="0.01" min="0.5" max="1.05" />
+        <div class="small">Hint: W<sub>buoy</sub> = W<sub>air</sub> × BF</div>
+      </div>
+      <div>
+        <label>Tambahan Drag (opsional, lbs)</label>
+        <input type="number" id="dr_drag" value="0" step="100" />
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:12px">
+      <button class="ghost" onclick="addRow('drill')">+ Tambah row</button>
+      <button class="primary" onclick="recalc()">Hitung</button>
+    </div>
+
+    <div class="result" id="outDrill"></div>
+  </section>
+
+  <!-- CASING -->
+  <section class="card" id="secCasing">
+    <h2>2) Beban Saat <em>Running Casing</em></h2>
+
+    <table class="tbl" id="tblCasing">
+      <thead>
+        <tr>
+          <th style="width:22%">Casing</th>
+          <th style="width:16%">ppf</th>
+          <th style="width:22%">Panjang</th>
+          <th style="width:12%">Unit</th>
+          <th style="width:18%">Berat (lbs)</th>
+          <th style="width:10%"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="grid cols-2">
+      <div>
+        <label>Berat Block Assembly (lbs)</label>
+        <input type="number" id="cs_block" value="25000" step="1" />
+      </div>
+      <div>
+        <label>Margin Overpull (MOP) – lbs</label>
+        <input type="number" id="cs_mop" value="75000" step="100" />
+      </div>
+      <div>
+        <label>Buoyancy Factor (BF)</label>
+        <input type="number" id="cs_bf" value="1.00" step="0.01" min="0.5" max="1.05" />
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:12px">
+      <button class="ghost" onclick="addRow('casing')">+ Tambah row</button>
+      <button class="primary" onclick="recalc()">Hitung</button>
+    </div>
+
+    <div class="result" id="outCasing"></div>
+  </section>
+
+  <!-- IHP -->
+  <section class="card" id="secIHP">
+    <h2>3) Estimasi Daya Hoisting (IHP)</h2>
+    <div class="grid cols-2">
+      <div>
+        <label>Kecepatan hoist (ft/min)</label>
+        <input type="number" id="hoistV" value="50" step="1" />
+      </div>
+      <div>
+        <label>Eff. Block</label>
+        <input type="number" id="effBlock" value="0.90" step="0.01" min="0.5" max="1" />
+      </div>
+      <div>
+        <label>Eff. Mekanis</label>
+        <input type="number" id="effMech" value="0.85" step="0.01" min="0.5" max="1" />
+      </div>
+      <div>
+        <label>Eff. Transmisi</label>
+        <input type="number" id="effTrans" value="0.85" step="0.01" min="0.5" max="1" />
+      </div>
+      <div>
+        <label>Rig Horsepower tersedia (opsional)</label>
+        <input type="number" id="rigHP" value="750" step="10" />
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <button class="primary" onclick="recalc()">Hitung IHP</button>
+    </div>
+    <div class="result" id="outIHP"></div>
+    <div class="small muted" style="margin-top:6px">
+      Rumus: HookHP = (BebanDesain_lbs × hoist_speed) / 33,000.  IHP = HookHP / (EffBlock × EffMekanis × EffTransmisi).
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Catatan</h3>
+    <ul class="small">
+      <li>ppf = pounds per foot. Jika panjang dimasukkan dalam <em>meter</em>, kalkulator otomatis mengkonversi ke feet.</li>
+      <li>1 kip = 1,000 lb. 1 metric ton ≈ 2,204.62 lb.</li>
+      <li>Buoyancy Factor (BF) ≈ 1 − (ρ<sub>mud</sub>/ρ<sub>steel</sub>). Saat logging atau kondisi khusus, sesuaikan BF & MOP sesuai program.</li>
+    </ul>
+  </section>
+
+  <div class="footer small">
+    Made for field use – drop this <strong>index.html</strong> into a GitHub repo (Pages enabled) and it runs.
+    <br/>By default, nilai awal meniru contoh perhitungan pada gambar kamu.
+  </div>
+</div>
+
+<script>
+  // --- helpers ---
+  const ftPerM = 3.280839895;
+  const toKips = lbs => lbs/1000;
+  const toTonne = lbs => lbs/2204.62262185;
+
+  function fmt(n, d=2){ return (+n).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d}); }
+  function $(id){ return document.getElementById(id); }
+
+  function rowTemplate(kind, data={}){
+    const id = Math.random().toString(36).slice(2,9);
+    const t = data.type|| (kind==='drill'?'DP':'Casing');
+    const ppf = data.ppf ?? 19.5;
+    const len = data.len ?? 100;
+    const unit = data.unit || 'ft';
+    const name = data.name || (kind==='drill'? t : 'Casing');
+    const w = 0;
+
+    return `
+      <tr class="row" data-kind="${kind}" data-id="${id}">
+        <td><input value="${name}" aria-label="nama" /></td>
+        <td><input type="number" step="0.1" value="${ppf}" aria-label="ppf" /></td>
+        <td><input type="number" step="0.01" value="${len}" aria-label="len" /></td>
+        <td>
+          <select aria-label="unit">
+            <option value="ft" ${unit==='ft'?'selected':''}>ft</option>
+            <option value="m" ${unit==='m'?'selected':''}>m</option>
+          </select>
+        </td>
+        <td class="nums right" data-weight>0.00</td>
+        <td class="right"><button class="ghost" onclick="delRow('${id}')">✕</button></td>
+      </tr>
+    `;
+  }
+
+  function addRow(kind, data){
+    const tbody = document.querySelector(kind==='drill' ? '#tblDrill tbody' : '#tblCasing tbody');
+    tbody.insertAdjacentHTML('beforeend', rowTemplate(kind, data));
+    recalc();
+  }
+  function delRow(id){
+    const tr = document.querySelector(`tr[data-id="${id}"]`);
+    if(tr){ tr.remove(); recalc(); }
+  }
+
+  function readTable(kind){
+    const rows = Array.from(document.querySelectorAll(`tr[data-kind="${kind}"]`));
+    let air = 0;
+    rows.forEach(tr=>{
+      const ppf = parseFloat(tr.querySelector('input[aria-label="ppf"]').value)||0;
+      const len = parseFloat(tr.querySelector('input[aria-label="len"]').value)||0;
+      const unit = tr.querySelector('select[aria-label="unit"]').value;
+      const ft = unit==='m' ? len*ftPerM : len;
+      const w = ppf * ft;  // lbs in air
+      air += w;
+      tr.querySelector('[data-weight]').textContent = fmt(w,2);
+    });
+    return air;
+  }
+
+  function paintStatus(el, ok){
+    el.classList.remove('ok','warn','bad');
+    el.classList.add(ok>0? (ok===1?'ok':'warn') : 'bad');
+  }
+
+  function updateOut(divId, obj){
+    const el = $(divId);
+    el.innerHTML = `
+      <div class="stat">
+        <h4>Berat total di udara</h4>
+        <div class="big nums">${fmt(obj.air,2)} <span class="muted">lbs</span></div>
+      </div>
+      <div class="stat">
+        <h4>Berat ter-buoyancy</h4>
+        <div class="big nums">${fmt(obj.buoy,2)} <span class="muted">lbs</span></div>
+        <div class="small muted">BF = ${obj.bf}</div>
+      </div>
+      <div class="stat">
+        <h4>Beban desain (incl. block, MOP${obj.drag? ', drag':''})</h4>
+        <div class="big nums">${fmt(obj.design,2)} <span class="muted">lbs</span></div>
+        <div class="small muted">${fmt(toKips(obj.design),1)} kips • ${fmt(toTonne(obj.design),2)} t</div>
+      </div>
+    `;
+  }
+
+  function recalc(){
+    // Drill
+    const drAir = readTable('drill');
+    const drBF = parseFloat($('dr_bf').value)||1;
+    const drBlock = +$('dr_block').value||0;
+    const drMOP = +$('dr_mop').value||0;
+    const drDrag = +$('dr_drag').value||0;
+    const drBuoy = drAir * drBF;
+    const drDesign = drBuoy + drBlock + drMOP + drDrag;
+    updateOut('outDrill', {air:drAir, bf:drBF, buoy:drBuoy, design:drDesign, drag:drDrag});
+
+    // Casing
+    const csAir = readTable('casing');
+    const csBF = parseFloat($('cs_bf').value)||1;
+    const csBlock = +$('cs_block').value||0;
+    const csMOP = +$('cs_mop').value||0;
+    const csBuoy = csAir * csBF;
+    const csDesign = csBuoy + csBlock + csMOP;
+    updateOut('outCasing', {air:csAir, bf:csBF, buoy:csBuoy, design:csDesign});
+
+    // Decide controlling case
+    const designLoad = Math.max(drDesign, csDesign);
+    const control = designLoad===drDesign ? 'Drillstring' : 'Casing';
+    // IHP
+    const v = +$('hoistV').value||0;
+    const hookHP = designLoad * v / 33000;
+    const eff = (+$('effBlock').value||1) * (+$('effMech').value||1) * (+$('effTrans').value||1);
+    const ihp = eff>0 ? hookHP/eff : 0;
+    const rigHP = +$('rigHP').value||0;
+
+    $('outIHP').innerHTML = `
+      <div class="stat">
+        <h4>Beban desain pengendali</h4>
+        <div class="big nums">${fmt(designLoad,2)} <span class="muted">lbs</span></div>
+        <div class="small"><span class="pill ${control==='Casing'?'warn':'ok'}">${control}</span></div>
+        <div class="small muted">${fmt(toKips(designLoad),1)} kips • ${fmt(toTonne(designLoad),2)} t</div>
+      </div>
+      <div class="stat">
+        <h4>Hook HP</h4>
+        <div class="big nums">${fmt(hookHP,2)} <span class="muted">HP</span></div>
+        <div class="small muted">Kecepatan: ${v} ft/min</div>
+      </div>
+      <div class="stat">
+        <h4>IHP (draw-works)</h4>
+        <div class="big nums">${fmt(ihp,2)} <span class="muted">HP</span></div>
+        <div class="small muted">Eff = ${fmt(eff,2)} (Blk×Mech×Trans)</div>
+      </div>
+      <div class="stat">
+        <h4>Check terhadap Rig HP</h4>
+        <div class="big nums">${rigHP ? fmt(rigHP,0) : '—'} <span class="muted">HP tersedia</span></div>
+        <div class="small">
+          ${ rigHP
+              ? `<span class="pill ${rigHP>=ihp?'ok':'bad'}">${rigHP>=ihp?'OK':'INSUFFICIENT'}</span>`
+              : `<span class="muted">Isi nilai Rig HP untuk pengecekan</span>` }
+        </div>
+      </div>
+    `;
+  }
+
+  // --- bootstrap default rows (matching your photo) ---
+  window.addEventListener('DOMContentLoaded', ()=>{
+    // Drill rows
+    addRow('drill', {name:'DC 8" (4 jts)',  ppf:147, len:124, unit:'ft'});
+    addRow('drill', {name:'DC 6-1/2" (6 jts)', ppf:92.8, len:186, unit:'ft'});
+    addRow('drill', {name:'HWDP 5" (21 jts)', ppf:50, len:651, unit:'ft'});
+    addRow('drill', {name:'DP 5" (153 jts)', ppf:19.5, len:4743, unit:'ft'});
+
+    // Casing rows
+    addRow('casing', {name:'Csg 9-5/8"', ppf:40, len:1279, unit:'m'});
+
+    recalc();
+  });
+</script>
+</body>
+</html>
